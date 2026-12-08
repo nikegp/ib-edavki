@@ -1,0 +1,9 @@
+.DS_Store
+*.xml
+*.bat
+*.pyc
+.idea
+__pycache__
+!companies.xml
+!ib-affiliates.xml
+!relief-statements.xml
