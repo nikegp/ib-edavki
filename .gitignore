@@ -7,3 +7,5 @@ __pycache__
 !companies.xml
 !ib-affiliates.xml
 !relief-statements.xml
+.venv
+.pytest_cache

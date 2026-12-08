@@ -1,0 +1,20 @@
+{
+  "_source": "Company registers as published in IBKR legal footers (2026-12); docs/research/doh-div-obr.md section 10.",
+  "IB-IE": {"name": "Interactive Brokers Ireland Limited", "id": "657406",
+            "address": "North Dock One, 91/92 North Wall Quay, Dublin 1 D01 H7V7", "country": "IE"},
+  "IB-CE": {"name": "Interactive Brokers Central Europe Zrt.", "id": "01-10-141029",
+            "address": "Madách Imre út 13-14, A. épület V. emelet, 1075 Budapest", "country": "HU",
+            "valid_to": "2024-07-31"},
+  "IB-UK": {"name": "Interactive Brokers (U.K.) Limited", "id": "03958476",
+            "address": "20 Fenchurch Street, Floor 12, London EC3M 3BY", "country": "GB"},
+  "IB-LUX": {"name": "Interactive Brokers Luxembourg SARL", "id": "B229091",
+             "address": "4 rue Robert Stumper, L-2557 Luxembourg", "country": "LU"},
+  "IBLLC-US": {"name": "Interactive Brokers LLC", "id": "133863700",
+               "address": "One Pickwick Plaza, Greenwich, CT 06830, USA", "country": "US"},
+  "_government_issuers": {
+    "US": {"name": "U.S. Department of the Treasury", "id": "",
+           "address": "1500 Pennsylvania Avenue NW, Washington, DC 20220, USA", "country": "US"},
+    "DE": {"name": "Bundesrepublik Deutschland - Finanzagentur GmbH", "id": "",
+           "address": "Lurgiallee 5, 60439 Frankfurt am Main", "country": "DE"}
+  }
+}

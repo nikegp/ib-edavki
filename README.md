@@ -1,114 +1,122 @@
-# InteractiveBrokers -> FURS eDavki konverter
-_Skripta, ki prevede XML poročilo trgovalnih poslov, dividend in obresti Stock Yield Enhancement programa v platformi InteractiveBrokers v XML format primeren za uvoz v obrazce:_
-* _Doh-KDVP - Napoved za odmero dohodnine od dobička od odsvojitve vrednostnih papirjev in drugih deležev ter investicijskih kuponov,_
-* _D-IFI - Napoved za odmero davka od dobička od odsvojitve izvedenih finančnih instrumentov in_
-* _Doh-Div - Napoved za odmero dohodnine od dividend_
-* _Doh-Obr - Napoved za odmero dohodnine od obresti_
-_v eDavkih Finančne uprave_
+# ib-edavki
 
-Poleg pretvorbe vrednosti skripta naredi še konverzijo iz tujih valut v EUR po tečaju Banke Slovenije na dan posla.
+Pretvori poročila Interactive Brokers (IBKR Activity Flex) v XML datoteke za uvoz v eDavke:
 
-## Izjava o omejitvi odgovornosti
+* **Doh-KDVP** – dobiček od odsvojitve vrednostnih papirjev in investicijskih kuponov (delnice, ETF, skladi; dolge in kratke pozicije),
+* **D-IFI** – dobiček od odsvojitve izvedenih finančnih instrumentov (opcije, terminske pogodbe, CFD, certifikati),
+* **Doh-Div** – dividende,
+* **Doh-Obr** – obresti (obresti IBKR, posojanje vrednostnih papirjev – SYEP, kuponi obveznic, zakladne menice).
 
-Davki so resna stvar. Avtor(ji) skripte si prizadevam(o) za natančno in ažurno delovanje skripte in jo tudi sam(i)
-uporabljam(o) za napovedi davkov. Kljub temu ne izključujem(o) možnosti napak, ki lahko vodijo v napačno oddajo davčne
-napovedi. Za pravilnost davčne napovedi si odgovoren sam in avtor(ji) skripte za njo ne prevzema(mo) nobene odgovornosti.
+Zneski se preračunajo v EUR po referenčnem tečaju Banke Slovenije na dan posla. Vsaka vrstica napovedi je pojasnjena v
+poročilu `porocilo.csv` / `porocilo.html` (cena v izvirni valuti, tečaj in njegov datum, vrednost v EUR, izvorne
+transakcije IBKR, uporabljeno pravilo), kar olajša odgovor na morebitno vprašanje FURS.
 
-## Donacije
+> **Izjava o omejitvi odgovornosti.** Davki so resna stvar. Orodje uporabljamo za lastne napovedi in je preizkušeno, a
+> napak ne moremo izključiti. Za pravilnost napovedi ste odgovorni sami. Kjer predpisi niso jasni, orodje uporabi
+> razlago, opisano v [docs/spec/08-open-questions.md](docs/spec/08-open-questions.md), in na to opozori.
 
-Če ti je skripta prihranila nekaj ur, nam največ veselja narediš s tem, da nekaj dobička podariš v dober namen. Slikaj priloženo QR kodo s svojo priljubljeno bančno aplikacijo ali klikni na njo:
+## Namestitev
 
-[![ib-edavki / ZPM donacija](https://www.zveza-anitaogulin.si/wp-content/uploads/2024/07/QR-koda-za-BOTRSTVO-115.jpg)](https://www.zveza-anitaogulin.si/donatorji/donacija/)
+Potrebujete [Python 3.12 ali novejši](https://www.python.org/downloads/).
+
+```
+python3 -m venv ~/ib-edavki-venv
+~/ib-edavki-venv/bin/pip install git+https://github.com/nikegp/ib-edavki.git
+~/ib-edavki-venv/bin/ib-edavki --version
+```
+
+## Nastavitev poročila v IBKR (Flex Query)
+
+V meniju **Performance & Reports → Flex Queries** ustvarite novo *Activity Flex Query* (format XML) z razdelki:
+
+| Razdelek | Kaj izbrati |
+|---|---|
+| Account Information | Account ID, IB Entity |
+| Trades | Options: **Executions** in **Closed Lots**; vsi stolpci (Select All) |
+| Option Exercises, Assignments and Expirations | vsi stolpci |
+| Corporate Actions | vsi stolpci |
+| Transfers | vsi stolpci |
+| Cash Transactions | Dividends, Payment in Lieu of Dividends, Withholding Tax, Broker Interest Received, Broker Interest Paid, Broker Fees, **Bond Interest Received**, **Bond Interest Paid**, Other Fees; vsi stolpci |
+| Financial Instrument Information | vsi stolpci |
+
+Ostale nastavitve pustite privzete (oblika datuma `yyyyMMdd`, čas `HHmmss`, ločilo `;`). Pri izbiri računov izberite
+**vse** račune, tudi zaprte in migrirane (IBKR je slovenske stranke selil iz IB UK na IB Central Europe in nato na IB
+Ireland; vsak je dobil novo številko računa).
+
+Poročilo zaženite za vsako koledarsko leto posebej, od leta prvega nakupa naprej, **in tudi za leto po davčnem letu**
+(npr. za napoved 2026 še poročilo za januar–februar 2027): IBKR naknadno knjiži popravke tujega davka na dividende.
 
 ## Uporaba
 
-### Namestitev skripte
-
-Na računalniku imej [zadnjo verzijo Python 3](https://www.python.org/downloads/) in [git](https://git-scm.com/downloads).
-
 ```
-pip install --upgrade git+https://github.com/jamsix/ib-edavki.git
+ib-edavki init                      # ustvari ib-edavki.toml; vanj vpišite svoje podatke
+ib-edavki check porocila/           # pokaže, kaj poročila vsebujejo (računi, obdobja, manjkajoči razdelki)
+ib-edavki generate --year 2026 porocila/
 ```
 
-```
-ib_edavki
-```
+Rezultati so v mapi `edavki-2026/`:
 
-Odpri datoteko **taxpayer.xml** in vnesi svoje davčne podatke.
+* `Doh-KDVP.xml`, `D-IFI.xml`, `Doh-Div.xml`, `Doh-Obr.xml` – le obrazci, za katere so podatki,
+* `porocilo.csv`, `porocilo.html` – razlaga vsake vrstice,
+* `opozorila.txt` – sporočila: `NEPOPOLNO` (podatek manjka, tega dela ni v napovedi), `OPOZORILO` (preverite),
+  `NAPAKA` (vhodni podatki niso uporabni).
 
-### Izvoz poročila v platformi InteractiveBrokers
+Koda izhoda: 0 – uspešno, 1 – nekaj je nepopolno (glejte `opozorila.txt`), 2 – napaka v vhodnih podatkih ali nastavitvah,
+3 – tečajev ni bilo mogoče prenesti.
 
-1. V meniju **Performance & reports** odpri **Flex Queries**
-1. Desno od napisa *Activity Flex Query* kliknite *+* za kreiranje novega poročila.
-1. Vpiši poljuben **Query Name**
-1. Pod **Sections** klikni na **Account Information**. Izberi **IB Entity** in **Account ID** in potem na dnu Save.
-1. Pod **Sections** klikni na **Trades**. Pod Options označi **Executions** in **Closed Lots**. Izberi vse vrstice (**Select All**).
-1. Pod **Sections** klikni na **Corporate Actions**. Izberi vse vrstice (**Select All**).
-1. Pod **Sections** klikni na **Cash Transactions**. Pod Options označi **Dividends**, **Payment in Lieu of Dividends**, **Withholding Tax**, **Broker Fees** in **Broker Interest Received**. Izberi vse vrstice (**Select All**).
-1. Pod **Sections** klikni na **Financial Instrument Information**. Izberi vse vrstice (**Select All**).
-1. Vse ostale nastavitve pusti tako kot so (datumske nastavitve bomo spreminjali ob zaganjanju poročila).
-1. Na dnu klikni **Continue** in nato **Create**, za tem bo treba še enkrat **Ok** in bomo nazaj na oknu **Flex Queries**.
-1. V pogledu **Performance & Reports > Flex Queries** se je pod **Activity Flex Query** pojavila nova vrstica s tvojim novim poročilom.
-1. Poročilo zaženeš s klikom na puščico v desno poleg imena poročila. Tam sedaj spremeniš **Period** na **Custom Date Range** in spodaj ta rang nastaviš na prvi in zadnji dan leta za katerega generiraš (če katerega od datumov ni možno izbrati, beri spodnjo opombo glede Brexita). Potem samo poženi poročilo in dobiš datoteko.
-1. Ponovi postopek za vsako leto trgovanja, če si trgoval v letih 2016, 2017 in 2018, generiraj 3 reporte, po enega za vsako leto. Za pravilen izračun tujega davka na dividende (Withholding Tax) je potrebno generirati tudi report tekočega leta, saj so nekateri obračuni poročani za nazaj.
+### Informativni izračun za tekoče leto
 
-**Pozor**:
-Pred 2021 smo slovenske stranke IBKR imele račun na britanski podružnici IBUK. 2021 so bili naši računi večinoma preneseni na madžarsko podružnico IBCE, v sredini leta 2024 pa iz madžarske na irsko podružnico IBIE. Pri migraciji smo uporabniki obdržali uporabniško ime, toda dobili smo nov IBKR račun (Uxxxxxxx). Zato je pomembno, da pri izdelavi poročila izberemo vse račune, ki so bili aktivni v izbranem letu.
-
-Na strani **Reports** je desno od številke računa v modrem ovalu gumb **Select Account(s)**. S klikom nanj se odpre meni kjer lahko izbiraš za kateri račun želiš poročila. Privzeto računi, ki niso več aktivni niso prikazani, zato klikni na ikono za filtriranje in označi vse tipe računov: Open, Closed in Migrated. Sedaj izbereš vse račune in klikneš **Continue**. Poleg naslova **Reports** boš nato videl vse številke računov, prav tako pa bodo podatki v poročilu sedaj iz vseh računov.
-
-### Konverzija IB poročila v popisne liste primerne za uvoz v eDavke
+eDavki sprejemajo napovedi le za preteklo leto. Z `--preview` orodje pripravi informativne datoteke za tekoče leto z
+datumi, premaknjenimi v preteklo leto (tečaji ostanejo pravi), v mapi `informativno/`. **Teh datotek ne oddajte.**
 
 ```
-ib_edavki [-h] [-y report-year] [-t] ib-xml-file-2021 [ib-xml-file-2020] [ib-xml-file-2019]
-```
-Kot argument dodaj reporte za vsa leta trgovanja, npr:
-```
-ib_edavki ib-export-2020.xml ib-export-2021.xml ib-export-2022.xml
+ib-edavki generate --year 2026 --preview porocila/
 ```
 
-Skripta po uspešni konverziji v lokalnem direktoriju ustvari štiri datoteke:
-* Doh-KDVP.xml (datoteka namenjena uvozu v obrazec Doh-KDVP - Napoved za odmero dohodnine od dobička od odsvojitve vrednostnih papirjev in drugih deležev ter investicijskih kuponov)
-* D-IFI.xml (datoteka namenjena uvozu v obrazec D-IFI - Napoved za odmero davka od dobička od odsvojitve izvedenih finančnih instrumentov)
-* D-Div.xml (datoteka namenjena uvozu v obrazec D-Div - Napoved za odmero dohodnine od dividend)
-* Doh-Obr.xml (datoteka namenjena uvozu v obrazec Doh-Obr - Napoved za odmero dohodnine od obresti)
+### Nastavitve (`ib-edavki.toml`)
 
-#### -y <leto> (opcijsko)
-Leto za katerega se izdelajo popisni listi. Privzeto trenutno leto.
+Poleg podatkov o zavezancu lahko dodate:
 
-#### -t (opcijsko)
-eDavki ne omogočajo dodajanje popisnih listov za tekoče leto, temveč le za preteklo. Parameter *-t* spremeni datume vseh poslov v preteklo leto, kar omogoča uvoz popisnih listov in **informativni izračun davka** že za tekoče leto. Konverzija iz tuje valute v EUR je kljub temu opravljena na pravi datum posla.
+* `[[lot]]` – pridobitve, ki jih v poročilih IBKR ni (prenos od drugega borznega posrednika, darilo, dediščina),
+* `[[company]]` – podatke o izplačevalcu dividend, ki jih ni v priloženih podatkih (orodje jih našteje v opozorilih),
+* `[[instrument]]` – ročna razvrstitev (npr. ETN/ETC kot izvedeni instrument, sklad denarnega trga),
+* `[accounts]` – entiteto IB za račune brez razdelka Account Information,
+* `[options]` – druge razlage odprtih vprašanj (glejte predlogo, ki jo ustvari `init`).
 
-**Pozor: namenjeno informativnemu izračunu, ne oddajaj obrazca napolnjenega s temi podatki!**
+Podatke o podjetjih, mednarodnih pogodbah in entitetah IB posodobite z `ib-edavki data update`.
 
-#### Dodatni podatki o podjetju za obrazec Doh-Div (opcijsko)
-Obrazec Doh-Div zahteva dodatne podatke o podjetju, ki je izplačalo dividende (identifikacijska številka, naslov, ...), ki jih v izvirnih podatkih IBja ni. Ob prvi uporabi, skripta prenese datoteki `companies.xml` in `relief-statement.xml`, ki že vsebujeta nekaj podjetij in sporazumov o izogibanju dvojnega obdavčevanja. Manjkajoča podjetja lahko dodaš v `companies-local.xml` ali pa manjkajoče podatke po uvozu obrazca vneseš v eDavkih.
-*Če boš v `companies-local.xml` vnesel več novih podjetij, jih bomo avtomatično prenesli v `companies.xml` - prosimo, naredi pull request.*
+## Uvoz v eDavke
 
-#### Podatki o podružnicah IB za obrazec Doh-Obr
-Obrazec Doh-Obr zahteva dodatne podatke o podružnici IB, ki je izplačevalka obresti Stock Yield Enhancement programa (identifikacijska številka, naziv, naslov, država) in jih v izvirnih podatkih IB-ja ni. Ob prvi uporabi skripta prenese datoteko `ib-affiliates.xml`, ki vsebuje zahtevane podatke za IB United Kingdom, IB Central Europe, IB Ireland in IB Luxembourg, po potrebi pa lahko te podatke spremeniš ali dodaš.
+1. **Dokumenti → Uvoz**, izberite datoteko (npr. `Doh-KDVP.xml`) in jo prenesite.
+2. Preverite podatke, priložite dokazila (letna izpiska IBKR), pri Doh-KDVP in D-IFI odprite popisne liste in kliknite
+   **Izračun**.
+3. Oddajte. Rok za leto 2026 je predvidoma **1. 3. 2027** (28. 2. 2027 je nedelja).
 
-### Uvoz v eDavke
->**Pozor**: Obrazec Doh-Div v eDavkih omogoča tudi uvoz podatkov v CSV obliki. `ib-edavki` ne generirajo obrazca Doh-Div v CSV obliki. Namesto uvoza CSV datoteke, se posluži uvoza XML datoteke, kot je opisan v nadaljevanju.
+## Kaj orodje naredi in česa ne
 
-![Dokumenti > Uvoz](readme-uvoz.png)
+* FIFO teče za zavezanca kot celoto prek vseh računov (103. člen ZDoh-2), ne po računih kot pri IBKR; razlike z IBKR
+  so navedene v opozorilih.
+* Delitve in združitve delnic, spremembe ISIN, odcepitve (spin-off), dividende v delnicah, prevzemi za denar ali delnice,
+  pravice, potek/izvršitev/dodelitev opcij in denarna poravnava, zakladne menice.
+* Odsvojitve po 15 letih imetništva niso v napovedi (so oproščene). Pravilo 30 dni (navidezna odsvojitev) je preverjeno
+  in navedeno v opozorilih; FURS ga upošteva pri odmeri.
+* Davka ne izračuna – to naredi FURS; `porocilo` vsebuje le podatke za preverjanje.
+* Česar ni mogoče samodejno pravilno obravnavati, je označeno z `NEPOPOLNO` in **ni** v napovedi.
 
-1. V meniju **Dokument** klikni **Uvoz**. Izberi eno izmed generiranih datotek (Doh-KDVP.xml, D-IFI.xml, Doh-Div.xml, Doh-Obr.xml) in jo **Prenesi**.
-1. Preveri izpolnjene podatke in dodaj manjkajoče.
-1. Pri obrazcih Doh-KDVP in D-IFI je na seznamu popisnih listov po en popisni list za vsak vrednostni papir (ticker).
-1. Klikni na ime vrednostnega papirja in odpri popisni list.
-1. Klikni **Izračun**.
-1. Preveri če vse pridobitve in odsvojitve ustrezajo dejanskim. Zaloga pri zadnjem vnosu mora biti **0**.
+## Za razvijalce
 
-ali
+Specifikacija je v [docs/spec](docs/spec/README.md), raziskava predpisov z viri v [docs/research](docs/research/).
 
-1. V meniju **Dokumenti > Nov dokument** izberi obrazec Doh-KDVP (za trgovanje z vrednostnimi papirji na dolgo) ali D-IFI (za trgovanje z vrednostnimi papirji na kratko in trgovanje z izvedenimi finančnimi inštrumenti).
-1. Izbira obdobja naj bo lansko leto.
-1. Vrsta dokumenta naj bo **O**. Če si za preteklo leto že oddal obrazec, pa želiš le testno narediti izračun davka za tekoče leto, izberi **I**.
-1. Izberi **Nov prazen dokument**.
-1. Klikni **Uvoz popisnih listov** in izberi ustrezno datoteko (Doh-KDVP.xml za obrazec Doh-KDVP, D-IFI.xml za obrazec D-IFI) in klikni **Uvozi**.
-1. Preveri izpolnjene podatke in dodaj manjkajoče.
-1. Na seznamu popisnih listov se bo pojavil po en popisni list za vsak vrednostni papir (ticker).
-1. Klikni na ime vrednostnega papirja in odpri popisni list.
-1. Klikni **Izračun**.
-1. Preveri če vse pridobitve in odsvojitve ustrezajo dejanskim. Zaloga pri zadnjem vnosu mora biti **0**.
+```
+python3 -m venv .venv && .venv/bin/pip install -e '.[test]' lxml
+.venv/bin/python -m pytest                    # preizkusi novo orodje
+.venv/bin/python -m pytest --driver=legacy    # isti scenariji na starem orodju (ib_edavki.py)
+```
+
+Staro orodje (`ib_edavki.py`, `generators/`) je v repozitoriju še do prehoda; njegove znane napake so opisane v
+[docs/spec/10-legacy-bugs.md](docs/spec/10-legacy-bugs.md).
+
+## Zahvala
+
+Projekt izhaja iz [jamsix/ib-edavki](https://github.com/jamsix/ib-edavki) (Primož Sečnik Kolman in sodelavci, licenca
+MIT). Podatki o podjetjih (`companies.xml`) so plod njihove skupnosti.
