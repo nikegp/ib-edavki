@@ -1,0 +1,16 @@
+.DS_Store
+.idea/
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+dist/
+.venv/
+.pytest_cache/
+
+# Private inputs and outputs: IB reports, generated returns, personal configuration
+*.xml
+!src/ib_edavki/data/*.xml
+edavki-*/
+informativno/
+ib-edavki.toml
